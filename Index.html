@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MovieMax Pro | Ultimate Entertainment</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --primary: #e50914; --dark: #0f0f0f; }
+        body { background-color: var(--dark); color: white; font-family: 'Inter', sans-serif; margin: 0; overflow-x: hidden; }
+        .sidebar { transform: translateX(-100%); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; }
+        .sidebar.active { transform: translateX(0); }
+        .movie-card:hover { transform: translateY(-5px) scale(1.02); transition: 0.3s; z-index: 10; }
+        .sticky-header { backdrop-filter: blur(25px); background: rgba(0,0,0,0.85); z-index: 100; position: sticky; top: 0; }
+        
+        #search-results { display: none; background: rgba(20, 20, 20, 0.98); max-height: 70vh; overflow-y: auto; width: 90%; max-width: 600px; position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 150; border: 1px solid #333; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #e50914; border-radius: 10px; }
+        #clear-search { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="age-modal" class="fixed inset-0 bg-black/98 z-[2000] hidden flex items-center justify-center p-4">
+        <div class="bg-zinc-900 p-8 rounded-3xl border border-red-600 max-w-md w-full shadow-2xl text-center">
+            <i class="fas fa-lock text-red-600 text-6xl mb-4"></i>
+            <h2 class="text-2xl font-black italic uppercase">Restricted Access</h2>
+            <p class="text-gray-400 text-sm mt-2 mb-6">Adult content requires age verification to continue.</p>
+            <div class="space-y-4">
+                <input type="text" id="verify-name" placeholder="Enter Name" class="w-full bg-zinc-800 border border-zinc-700 p-3 rounded-xl outline-none focus:border-red-600">
+                <input type="email" id="verify-email" placeholder="Enter Gmail" class="w-full bg-zinc-800 border border-zinc-700 p-3 rounded-xl outline-none focus:border-red-600">
+                <button onclick="submitAgeVerify()" class="w-full bg-red-600 hover:bg-red-700 py-4 rounded-xl font-bold transition uppercase">I am 18+ Access Now</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sidebar" class="sidebar fixed top-0 left-0 h-full w-72 bg-zinc-950 p-6 shadow-2xl overflow-y-auto border-r border-zinc-800">
+        <div class="flex justify-between items-center mb-10">
+            <h2 class="text-2xl font-black text-red-600 tracking-tighter">MOVIEMAX</h2>
+            <button onclick="toggleMenu()" class="text-3xl">&times;</button>
+        </div>
+        <nav class="flex flex-col gap-2">
+            <button onclick="location.reload()" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition"><i class="fas fa-home mr-3 text-red-600"></i> Home</button>
+            <button onclick="fetchByCategory('hi', 'Bollywood')" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition"><i class="fas fa-film mr-3 text-blue-500"></i> Bollywood</button>
+            <button onclick="fetchByCategory('bn', 'Bangla Movies')" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition"><i class="fas fa-language mr-3 text-green-500"></i> Bangla Movies</button>
+            
+            <button onclick="fetchHindiDubbed('movie')" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition text-yellow-400"><i class="fas fa-microphone-alt mr-3"></i> Hindi Dubbed Movies</button>
+            <button onclick="fetchHindiDubbed('tv')" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition text-orange-400"><i class="fas fa-layer-group mr-3"></i> Hindi Dubbed Series</button>
+            
+            <button onclick="fetchWebSeries()" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition font-bold text-cyan-400"><i class="fas fa-tv mr-3"></i> Web Series</button>
+            <button onclick="fetchByGenre(16, 'Animation / Anime')" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition"><i class="fas fa-dragon mr-3 text-orange-500"></i> Animation / Anime</button>
+            <button onclick="fetchTopRated()" class="text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition text-yellow-500 font-bold"><i class="fas fa-star mr-3"></i> Top Rated</button>
+            <hr class="border-zinc-800 my-4">
+            <button onclick="checkAdultVerify()" class="text-left py-4 bg-red-600/10 hover:bg-red-600/20 px-4 rounded-xl text-red-500 font-black transition border border-red-600/20 shadow-lg"><i class="fas fa-exclamation-triangle mr-3"></i> 18+ Adult Content</button>
+        </nav>
+    </div>
+
+    <header class="sticky-header px-4 py-3 flex items-center justify-between shadow-lg">
+        <div class="flex items-center gap-3">
+            <button class="text-2xl p-2 hover:bg-zinc-800 rounded-full transition" onclick="toggleMenu()"><i class="fas fa-bars"></i></button>
+            <h1 class="text-xl md:text-2xl font-black text-red-600 tracking-tighter cursor-pointer" onclick="location.reload()">MOVIEMAX</h1>
+        </div>
+        <div class="relative flex-1 max-w-2xl mx-3 md:mx-10">
+            <div class="relative flex items-center">
+                <input type="text" id="searchInput" onkeyup="handleSearch(this.value)" placeholder="Search movies, series..." class="w-full bg-zinc-900/80 rounded-full px-6 py-2 pr-10 text-sm outline-none border border-zinc-800 focus:border-red-600 transition">
+                <i id="clear-search" onclick="clearSearch()" class="fas fa-times-circle absolute right-4 text-zinc-500 hover:text-white cursor-pointer transition"></i>
+            </div>
+            <div id="search-results"></div>
+        </div>
+        <button class="hidden md:block text-xs bg-zinc-800 px-4 py-2 rounded-full font-bold border border-zinc-700">ENGLISH</button>
+    </header>
+
+    <main class="w-full px-4 mt-6 pb-20">
+        <h2 id="section-title" class="text-lg font-black mb-6 border-l-4 border-red-600 pl-4 uppercase tracking-widest text-zinc-100">Trending Now</h2>
+        <div id="movie-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6"></div>
+        <button id="load-more" onclick="loadNextPage()" class="mx-auto block mt-12 bg-red-600 hover:bg-red-800 px-14 py-4 rounded-full font-black uppercase transition shadow-2xl tracking-widest">Load More</button>
+    </main>
+
+    <div id="movie-modal" class="fixed inset-0 bg-black z-[1500] hidden overflow-y-auto">
+        <div class="relative min-h-screen">
+            <button onclick="closeModal()" class="fixed top-4 right-4 text-3xl text-white z-[1600] bg-black/60 w-12 h-12 rounded-full flex items-center justify-center hover:bg-red-600 transition shadow-lg"><i class="fas fa-times"></i></button>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = 'b4b5a5d65d90e5e786f56262fd41935d';
+        const ADS = [
+            "https://www.effectivegatecpm.com/cgjfxsqtdf?key=4b89782d6825572378f63fddd0c04528",
+            "https://www.effectivegatecpm.com/d7dca3zhgs?key=e9b1aebe712b95e0a87782c67706c95d",
+            "https://www.effectivegatecpm.com/f8d0qvz8t?key=8d60e87344f7f94c6bd986c60a5933b1",
+            "https://www.effectivegatecpm.com/mz2aq52d?key=9508af768be2405830261de7272ca458",
+            "https://www.effectivegatecpm.com/jfk00fuw?key=33ff3cb69e0c9a750ea0f1551b72ea9e",
+            "https://www.effectivegatecpm.com/nsbcwvck20?key=cdb304f7eea27632e937d022ad181978",
+            "https://www.effectivegatecpm.com/dx3dfvrjx0?key=fe3a54cdb4b0f209cb5c7e56f142713c"
+        ];
+
+        let clickTrack = 0;
+        let currentPage = 1;
+        let currentUrl = `https://api.themoviedb.org/3/trending/all/day?api_key=${API_KEY}`;
+        let isTVMode = false;
+        let isAdultMode = false;
+        const imgSize = window.innerWidth < 768 ? 'w342' : 'w500';
+
+        function triggerRandomAd() { window.open(ADS[Math.floor(Math.random() * ADS.length)], '_blank'); }
+
+        function executeWithAds(callback) {
+            clickTrack++;
+            if (clickTrack % 2 !== 0) { triggerRandomAd(); alert("Action Blocked! Click again to Continue."); }
+            else { triggerRandomAd(); callback(); }
+        }
+
+        function toggleMenu() { document.getElementById('sidebar').classList.toggle('active'); }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('clear-search').style.display = 'none';
+            document.getElementById('search-results').style.display = 'none';
+        }
+
+        async function handleSearch(query) {
+            const clearBtn = document.getElementById('clear-search');
+            if (query.length > 0) clearBtn.style.display = 'block';
+            else clearBtn.style.display = 'none';
+
+            if (query.length < 2) { document.getElementById('search-results').style.display = 'none'; return; }
+            
+            const res = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${API_KEY}&query=${query}`);
+            const data = await res.json();
+            const resultsDiv = document.getElementById('search-results');
+            resultsDiv.innerHTML = '';
+            resultsDiv.style.display = 'block';
+            data.results.slice(0, 10).forEach(item => {
+                const row = document.createElement('div');
+                row.className = "flex items-center gap-4 p-4 hover:bg-zinc-800 cursor-pointer border-b border-zinc-800 transition";
+                row.onclick = () => { executeWithAds(() => { openDetails(item.id, item.media_type === 'tv'); resultsDiv.style.display = 'none'; }); };
+                row.innerHTML = `<img src="https://image.tmdb.org/t/p/w92${item.poster_path}" class="w-12 rounded shadow-md"> <p class="text-sm font-bold uppercase tracking-tighter">${item.title || item.name}</p>`;
+                resultsDiv.appendChild(row);
+            });
+        }
+
+        async function fetchMovies(url, name, append = false, tv = false, adult = false) {
+            currentUrl = url;
+            isTVMode = tv;
+            isAdultMode = adult;
+            if (!append) { currentPage = 1; document.getElementById('section-title').innerText = name; window.scrollTo(0,0); }
+            
+            try {
+                const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}page=${currentPage}`);
+                const data = await res.json();
+                displayMovies(data.results || data.videos, append, tv);
+            } catch (e) { console.error(e); }
+            if (document.getElementById('sidebar').classList.contains('active')) toggleMenu();
+        }
+
+        function fetchHindiDubbed(type) {
+            const isTv = type === 'tv';
+            // Using Official TMDB Keywords for Hindi Dubbed/Hindi Language contents
+            const url = `https://api.themoviedb.org/3/discover/${type}?api_key=${API_KEY}&with_keywords=208119|220220&sort_by=popularity.desc`;
+            fetchMovies(url, `Hindi Dubbed ${isTv ? 'Series' : 'Movies'}`, false, isTv);
+        }
+
+        function displayMovies(movies, append, tv) {
+            const grid = document.getElementById('movie-grid');
+            if (!append) grid.innerHTML = '';
+            
+            movies.forEach(movie => {
+                const isAdult = movie.default_thumb || movie.isAdult;
+                if (!movie.poster_path && !movie.default_thumb) return;
+                
+                const card = document.createElement('div');
+                card.className = "movie-card bg-zinc-900 rounded-2xl overflow-hidden cursor-pointer shadow-xl border border-zinc-800/50";
+                card.onclick = () => { executeWithAds(() => { 
+                    if (isAdult) openAdultPlayer(movie.title, movie.embed);
+                    else openDetails(movie.id, tv || movie.media_type === 'tv');
+                }); };
+
+                const imgUrl = isAdult ? movie.default_thumb.src : `https://image.tmdb.org/t/p/${imgSize}${movie.poster_path}`;
+                card.innerHTML = `
+                    <img src="${imgUrl}" class="w-full aspect-[2/3] object-cover" loading="lazy">
+                    <div class="p-3">
+                        <h3 class="text-[11px] font-bold truncate uppercase tracking-tighter">${movie.title || movie.name}</h3>
+                        <div class="flex justify-between items-center mt-2">
+                            <span class="text-[10px] text-yellow-500 font-bold"><i class="fas fa-star mr-1"></i>${movie.vote_average ? movie.vote_average.toFixed(1) : '8.5'}</span>
+                            <span class="text-[9px] bg-red-600 px-2 py-0.5 rounded font-black uppercase">4K HD</span>
+                        </div>
+                    </div>`;
+                grid.appendChild(card);
+            });
+        }
+
+        function checkAdultVerify() {
+            if (localStorage.getItem('isAdultVerified') === 'true') fetchAdult();
+            else { document.getElementById('age-modal').classList.remove('hidden'); toggleMenu(); }
+        }
+
+        function submitAgeVerify() {
+            if (document.getElementById('verify-name').value.length > 2) {
+                localStorage.setItem('isAdultVerified', 'true');
+                document.getElementById('age-modal').classList.add('hidden');
+                fetchAdult();
+            } else alert("Valid Info Required!");
+        }
+
+        async function fetchAdult(append = false) {
+            isAdultMode = true;
+            if (!append) { currentPage = 1; document.getElementById('section-title').innerText = "18+ Adult Premium Movies"; window.scrollTo(0,0); }
+            const randomPage = Math.floor(Math.random() * 50) + 1;
+            const timestamp = new Date().getTime();
+            const url = `https://www.eporner.com/api/v2/video/search/?query=movie&category=movies&per_page=24&format=json&order=random&page=${append ? currentPage : randomPage}&_=${timestamp}`;
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                displayMovies(data.videos, append, false);
+            } catch (e) { console.error(e); }
+            if (document.getElementById('sidebar').classList.contains('active')) toggleMenu();
+        }
+
+        async function openDetails(id, tv) {
+            const type = tv ? 'tv' : 'movie';
+            const res = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${API_KEY}`);
+            const data = await res.json();
+            document.getElementById('movie-modal').classList.remove('hidden');
+            document.getElementById('modal-body').innerHTML = `
+                <div class="w-full h-[40vh] bg-cover bg-center" style="background-image: linear-gradient(to bottom, #0f0f0f, transparent), url(https://image.tmdb.org/t/p/original${data.backdrop_path})"></div>
+                <div class="px-4 -mt-20 container mx-auto max-w-4xl">
+                    <h2 class="text-3xl font-black mb-4 uppercase tracking-tighter">${data.title || data.name}</h2>
+                    <div class="aspect-video bg-black rounded-3xl overflow-hidden border-4 border-zinc-800 shadow-2xl mb-8">
+                        <iframe src="https://vidsrc.to/embed/${type}/${id}" class="w-full h-full" allowfullscreen></iframe>
+                    </div>
+                    <button onclick="executeWithAds(() => triggerRandomAd())" class="w-full bg-red-600 py-5 rounded-2xl font-black text-xl shadow-2xl mb-12"><i class="fas fa-cloud-download-alt mr-2"></i> DOWNLOAD FULL HD</button>
+                </div>`;
+        }
+
+        function openAdultPlayer(title, embed) {
+            document.getElementById('movie-modal').classList.remove('hidden');
+            document.getElementById('modal-body').innerHTML = `
+                <div class="p-4 mt-20 container mx-auto max-w-4xl text-center">
+                    <h2 class="text-xl font-black mb-6 text-red-500 italic uppercase underline underline-offset-8 decoration-2">${title}</h2>
+                    <div class="aspect-video rounded-3xl overflow-hidden border-4 border-red-600 shadow-2xl mb-8">
+                        <iframe src="${embed}" class="w-full h-full" allowfullscreen></iframe>
+                    </div>
+                    <button onclick="executeWithAds(() => triggerRandomAd())" class="w-full bg-blue-600 py-5 rounded-2xl font-black text-xl shadow-2xl"><i class="fas fa-bolt mr-2"></i> FAST DOWNLOAD</button>
+                </div>`;
+        }
+
+        function fetchWebSeries() { fetchMovies(`https://api.themoviedb.org/3/trending/tv/day?api_key=${API_KEY}`, 'Premium Web Series', false, true); }
+        function fetchByCategory(lang, name) { fetchMovies(`https://api.themoviedb.org/3/discover/movie?api_key=${API_KEY}&with_original_language=${lang}`, name); }
+        function fetchTopRated() { fetchMovies(`https://api.themoviedb.org/3/movie/top_rated?api_key=${API_KEY}`, 'Global Top Rated'); }
+        function fetchByGenre(id, name) { fetchMovies(`https://api.themoviedb.org/3/discover/movie?api_key=${API_KEY}&with_genres=${id}`, name); }
+
+        function closeModal() { document.getElementById('movie-modal').classList.add('hidden'); }
+        
+        function loadNextPage() { 
+            currentPage++; 
+            if (isAdultMode) fetchAdult(true);
+            else fetchMovies(currentUrl, document.getElementById('section-title').innerText, true, isTVMode); 
+        }
+
+        fetchMovies(`https://api.themoviedb.org/3/trending/all/day?api_key=${API_KEY}`, 'Trending Now');
+    </script>
+</body>
+</html>
+​<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MovieMax Pro | Ultimate Entertainment</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --primary: #e50914; --dark: #080808; }
+        body { background-color: var(--dark); color: white; font-family: 'Inter', sans-serif; margin: 0; overflow-x: hidden; }
+        .sidebar { transform: translateX(-100%); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; }
+        .sidebar.active { transform: translateX(0); }
+        .movie-card { transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid rgba(255,255,255,0.05); }
+        .movie-card:hover { transform: translateY(-8px) scale(1.03); z-index: 10; border-color: var(--primary); }
+        .sticky-header { backdrop-filter: blur(25px); background: rgba(0,0,0,0.9); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid #1a1a1a; }
+        
+        #search-results { display: none; background: rgba(15, 15, 15, 0.98); max-height: 75vh; overflow-y: auto; width: 90%; max-width: 600px; position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 150; border: 1px solid #333; border-radius: 15px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); }
+        
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #e50914; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="age-modal" class="fixed inset-0 bg-black/98 z-[2000] hidden flex items-center justify-center p-4">
+        <div class="bg-zinc-900 p-8 rounded-3xl border border-red-600 max-w-md w-full shadow-2xl text-center">
+            <i class="fas fa-lock text-red-600 text-6xl mb-4"></i>
+            <h2 class="text-2xl font-black italic uppercase">Restricted Access</h2>
+            <p class="text-gray-400 text-sm mt-2 mb-6">Adult content requires age verification.</p>
+            <div class="space-y-4">
+                <input type="text" id="verify-name" placeholder="Full Name" class="w-full bg-zinc-800 border border-zinc-700 p-3 rounded-xl outline-none focus:border-red-600">
+                <button onclick="submitAgeVerify()" class="w-full bg-red-600 hover:bg-red-700 py-4 rounded-xl font-bold transition uppercase">I am 18+ Access Now</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sidebar" class="sidebar fixed top-0 left-0 h-full w-72 bg-[#0a0a0a] p-6 shadow-2xl overflow-y-auto border-r border-zinc-800">
+        <div class="flex justify-between items-center mb-10">
+            <h2 class="text-2xl font-black text-red-600 tracking-tighter">MOVIEMAX</h2>
+            <button onclick="toggleMenu()" class="text-3xl">&times;</button>
+        </div>
+        <nav class="flex flex-col gap-1">
+            <button onclick="location.reload()" class="flex items-center text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition text-zinc-300 hover:text-white"><i class="fas fa-home mr-4 text-red-600 w-5"></i> Home</button>
+            <button onclick="fetchByCategory('hi', 'Bollywood')" class="flex items-center text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition text-zinc-300 hover:text-white"><i class="fas fa-film mr-4 text-blue-500 w-5"></i> Bollywood</button>
+            <button onclick="fetchByCategory('bn', 'Bangla Movies')" class="flex items-center text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition text-zinc-300 hover:text-white"><i class="fas fa-language mr-4 text-green-500 w-5"></i> Bangla Movies</button>
+            <button onclick="fetchWebSeries()" class="flex items-center text-left py-3 hover:bg-zinc-800 px-4 rounded-xl transition text-zinc-300 hover:text-white font-bold text-cyan-400"><i class="fas fa-tv mr-4 w-5"></i> Web Series</button>
+            
+            <p class="text-zinc-600 text-[11px] font-bold uppercase mt-6 mb-2 px-4 tracking-widest">Hindi Dubbed Content</p>
+            <button onclick="fetchHindiDubbed('movie')" class="flex items-center text-left py-2.5 hover:bg-zinc-800 px-4 rounded-xl transition text-zinc-400 hover:text-white"><i class="fas fa-microphone-alt mr-4 text-yellow-500 w-5"></i> Hindi Dubbed Movies</button>
+            <button onclick="fetchHindiDubbed('tv')" class="flex items-center text-left py-2.5 hover:bg-zinc-800 px-4 rounded-xl transition text-zinc-400 hover:text-white"><i class="fas fa-layer-group mr-4 text-orange-500 w-5"></i> Hindi Dubbed Series</button>
+            
+            <hr class="border-zinc-800 my-6">
+            <button onclick="checkAdultVerify()" class="flex items-center text-left py-4 bg-red-600/10 hover:bg-red-600/20 px-4 rounded-xl text-red-500 font-black transition border border-red-600/30"><i class="fas fa-exclamation-triangle mr-4"></i> 18+ Adult Premium</button>
+        </nav>
+    </div>
+
+    <header class="sticky-header px-4 py-3 flex items-center justify-between shadow-lg">
+        <div class="flex items-center gap-3">
+            <button class="text-2xl p-2 hover:bg-zinc-800 rounded-full transition" onclick="toggleMenu()"><i class="fas fa-bars"></i></button>
+            <h1 class="text-xl md:text-2xl font-black text-red-600 tracking-tighter cursor-pointer" onclick="location.reload()">MOVIEMAX</h1>
+        </div>
+        <div class="relative flex-1 max-w-2xl mx-3 md:mx-10">
+            <input type="text" id="searchInput" oninput="handleSearch(this.value)" placeholder="Search movies, series..." class="w-full bg-zinc-900/80 rounded-full px-6 py-2 pr-10 text-sm outline-none border border-zinc-800 focus:border-red-600 transition">
+            <div id="search-results"></div>
+        </div>
+        <button class="hidden md:block text-xs bg-zinc-800 px-4 py-2 rounded-full font-bold border border-zinc-700">HD 4K</button>
+    </header>
+
+    <main class="w-full px-4 mt-6 pb-20">
+        <h2 id="section-title" class="text-lg font-black mb-6 border-l-4 border-red-600 pl-4 uppercase tracking-widest text-zinc-100">Trending Now</h2>
+        <div id="movie-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6"></div>
+        <button id="load-more" onclick="loadNextPage()" class="mx-auto block mt-12 bg-red-600 hover:bg-red-800 px-14 py-4 rounded-full font-black uppercase transition shadow-2xl tracking-widest">Load More</button>
+    </main>
+
+    <div id="movie-modal" class="fixed inset-0 bg-black/95 z-[1500] hidden overflow-y-auto">
+        <div class="relative min-h-screen pb-10">
+            <button onclick="closeModal()" class="fixed top-4 right-4 text-3xl text-white z-[1600] bg-black/60 w-12 h-12 rounded-full flex items-center justify-center hover:bg-red-600 transition">&times;</button>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = 'b4b5a5d65d90e5e786f56262fd41935d';
+        const ADS = ["https://www.effectivegatecpm.com/cgjfxsqtdf?key=4b89782d6825572378f63fddd0c04528"];
+        
+        let clickTrack = 0;
+        let currentPage = 1;
+        let currentUrl = `https://api.themoviedb.org/3/trending/all/day?api_key=${API_KEY}`;
+        let isTVMode = false;
+        let isAdultMode = false;
+
+        function triggerRandomAd() { window.open(ADS[0], '_blank'); }
+        function toggleMenu() { document.getElementById('sidebar').classList.toggle('active'); }
+
+        // --- Improved Search Logic ---
+        async function handleSearch(query) {
+            const resultsDiv = document.getElementById('search-results');
+            if (!query || query.length < 2) { resultsDiv.style.display = 'none'; return; }
+            
+            try {
+                const res = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}`);
+                const data = await res.json();
+                resultsDiv.innerHTML = '';
+                
+                if (data.results && data.results.length > 0) {
+                    resultsDiv.style.display = 'block';
+                    data.results.slice(0, 8).forEach(item => {
+                        if(!item.poster_path && !item.backdrop_path) return;
+                        const row = document.createElement('div');
+                        row.className = "flex items-center gap-4 p-3 hover:bg-zinc-800 cursor-pointer border-b border-zinc-800/50";
+                        row.onclick = () => { 
+                            openDetails(item.id, item.media_type === 'tv'); 
+                            resultsDiv.style.display = 'none';
+                            document.getElementById('searchInput').value = '';
+                        };
+                        const img = item.poster_path ? `https://image.tmdb.org/t/p/w92${item.poster_path}` : 'https://via.placeholder.com/92x138?text=No+Img';
+                        row.innerHTML = `<img src="${img}" class="w-10 rounded"> <div><p class="text-sm font-bold">${item.title || item.name}</p><p class="text-[10px] text-zinc-500 uppercase">${item.media_type}</p></div>`;
+                        resultsDiv.appendChild(row);
+                    });
+                } else {
+                    resultsDiv.style.display = 'none';
+                }
+            } catch (e) { console.error("Search Error:", e); }
+        }
+
+        async function fetchMovies(url, name, append = false, tv = false, adult = false) {
+            currentUrl = url; isTVMode = tv; isAdultMode = adult;
+            if (!append) { currentPage = 1; document.getElementById('section-title').innerText = name; window.scrollTo(0,0); }
+            try {
+                const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}page=${currentPage}`);
+                const data = await res.json();
+                displayMovies(data.results || data.videos, append, tv);
+            } catch (e) { console.error(e); }
+            if (document.getElementById('sidebar').classList.contains('active')) toggleMenu();
+        }
+
+        // --- Hindi Dubbed Fetcher (Movies & Web Series) ---
+        function fetchHindiDubbed(type) {
+            const isTv = type === 'tv';
+            // Logic: Filters movies/series dubbed in Hindi using with_keywords or specific discover logic
+            const url = `https://api.themoviedb.org/3/discover/${type}?api_key=${API_KEY}&with_keywords=208119|220220&sort_by=popularity.desc`;
+            fetchMovies(url, `Hindi Dubbed ${isTv ? 'Series' : 'Movies'}`, false, isTv);
+        }
+
+        function displayMovies(movies, append, tv) {
+            const grid = document.getElementById('movie-grid');
+            if (!append) grid.innerHTML = '';
+            if(!movies) return;
+
+            movies.forEach(movie => {
+                const isAdult = movie.default_thumb || movie.isAdult;
+                if (!movie.poster_path && !movie.default_thumb) return;
+                
+                const card = document.createElement('div');
+                card.className = "movie-card bg-zinc-900 rounded-2xl overflow-hidden cursor-pointer shadow-xl";
+                card.onclick = () => { 
+                    if (isAdult) openAdultPlayer(movie.title, movie.embed);
+                    else openDetails(movie.id, tv || movie.media_type === 'tv');
+                };
+
+                const imgUrl = isAdult ? movie.default_thumb.src : `https://image.tmdb.org/t/p/w500${movie.poster_path}`;
+                card.innerHTML = `
+                    <div class="relative overflow-hidden group">
+                        <img src="${imgUrl}" loading="lazy" class="w-full aspect-[2/3] object-cover group-hover:scale-110 transition duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
+                    </div>
+                    <div class="p-3">
+                        <h3 class="text-[11px] font-bold truncate uppercase tracking-tighter">${movie.title || movie.name}</h3>
+                        <div class="flex justify-between items-center mt-2">
+                            <span class="text-[10px] text-yellow-500 font-bold"><i class="fas fa-star mr-1"></i>${movie.vote_average ? movie.vote_average.toFixed(1) : '7.5'}</span>
+                            <span class="text-[9px] bg-red-600 px-2 py-0.5 rounded font-black uppercase">4K HD</span>
+                        </div>
+                    </div>`;
+                grid.appendChild(card);
+            });
+        }
+
+        async function openDetails(id, tv) {
+            const type = tv ? 'tv' : 'movie';
+            const res = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${API_KEY}`);
+            const data = await res.json();
+            
+            document.getElementById('movie-modal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            
+            document.getElementById('modal-body').innerHTML = `
+                <div class="w-full h-[40vh] bg-cover bg-center shadow-inner" style="background-image: linear-gradient(to bottom, transparent, #080808), url(https://image.tmdb.org/t/p/original${data.backdrop_path})"></div>
+                <div class="px-4 -mt-24 container mx-auto max-w-4xl">
+                    <h2 class="text-3xl font-black mb-4 uppercase tracking-tighter text-white drop-shadow-2xl">${data.title || data.name}</h2>
+                    <div class="aspect-video bg-black rounded-3xl overflow-hidden border-4 border-zinc-800 shadow-2xl mb-8 relative">
+                        <iframe id="main-player" src="https://vidsrc.xyz/embed/${type}?tmdb=${id}" class="w-full h-full" allowfullscreen frameborder="0"></iframe>
+                    </div>
+                    <div class="flex flex-wrap gap-3 mb-10">
+                        <button onclick="changeServer('https://vidsrc.xyz/embed/${type}?tmdb=${id}')" class="bg-zinc-800 px-6 py-3 rounded-xl font-bold text-xs border border-zinc-700 hover:bg-red-600 transition">Server 1</button>
+                        <button onclick="changeServer('https://vidsrc.to/embed/${type}/${id}')" class="bg-zinc-800 px-6 py-3 rounded-xl font-bold text-xs border border-zinc-700 hover:bg-red-600 transition">Server 2</button>
+                    </div>
+                    <p class="text-zinc-400 text-sm mb-10 leading-relaxed">${data.overview}</p>
+                    <button onclick="window.open('${ADS[0]}', '_blank')" class="w-full bg-red-600 py-5 rounded-2xl font-black text-xl shadow-2xl mb-12 hover:scale-95 transition">DOWNLOAD FULL HD</button>
+                </div>`;
+        }
+
+        function changeServer(url) { document.getElementById('main-player').src = url; }
+        function fetchWebSeries() { fetchMovies(`https://api.themoviedb.org/3/discover/tv?api_key=${API_KEY}&with_networks=213`, 'Web Series', false, true); }
+        function fetchByCategory(lang, name) { fetchMovies(`https://api.themoviedb.org/3/discover/movie?api_key=${API_KEY}&with_original_language=${lang}&sort_by=popularity.desc`, name); }
+
+        function checkAdultVerify() {
+            if (localStorage.getItem('isAdultVerified') === 'true') fetchAdult();
+            else { document.getElementById('age-modal').classList.remove('hidden'); toggleMenu(); }
+        }
+        function submitAgeVerify() {
+            if(document.getElementById('verify-name').value.length > 2){
+                localStorage.setItem('isAdultVerified', 'true');
+                document.getElementById('age-modal').classList.add('hidden');
+                fetchAdult();
+            }
+        }
+        async function fetchAdult(append = false) {
+            isAdultMode = true; if (!append) { currentPage = 1; document.getElementById('section-title').innerText = "18+ Adult Premium"; }
+            const url = `https://www.eporner.com/api/v2/video/search/?query=sexy&per_page=24&page=${currentPage}`;
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                displayMovies(data.videos, append, false);
+            } catch (e) { console.error(e); }
+        }
+
+        function closeModal() { document.getElementById('movie-modal').classList.add('hidden'); document.body.style.overflow = 'auto'; }
+        function loadNextPage() { 
+            currentPage++; 
+            if (isAdultMode) fetchAdult(true);
+            else fetchMovies(currentUrl, document.getElementById('section-title').innerText, true, isTVMode); 
+        }
+
+        fetchMovies(`https://api.themoviedb.org/3/trending/all/day?api_key=${API_KEY}`, 'Trending Now');
+    </script>
+</body>
+</html>
